@@ -1,4 +1,4 @@
-"""Baseline FER-2013 CNN utilities.
+"""Baseline FER-2013 CNN utilities & Transfer-learned utilies.
 
 Install dependencies with: pip install tensorflow scikit-learn pandas
 
@@ -16,6 +16,12 @@ from sklearn.metrics import precision_recall_fscore_support
 from sklearn.model_selection import train_test_split
 #from tensorflow import keras
 import keras
+
+
+# TODO save a trained CNN model to the repo
+# TODO add our transfer learned models as well (CLIP, DINOv3, ResNet-50)
+
+
 
 CLASS_NAMES = ("angry", "disgust", "fear", "happy", "neutral", "sad", "surprise")
 IMAGE_SIZE = (48, 48)
@@ -84,7 +90,7 @@ def load_datasets(data_dir, validation_ratio=0.20, batch_size=64, seed=42):
     )
 
 
-def build_model():
+def build_model_CNN():
     """Build an uncompiled CNN with seven softmax outputs in CLASS_NAMES order."""
     layers = keras.layers
     return keras.Sequential(
@@ -144,22 +150,4 @@ def test_model(model, test_data):
     )
 
 
-#when running utils as main, it will compile, train, and test the CNN model that we are using as our control.
-# TODO save a trained CNN model to the repo
-# TODO add our transfer learned models as well (CLIP, DINOv3, ResNet-50)
-if __name__ == "__main__":
-    import argparse
 
-    parser = argparse.ArgumentParser(description="Train and evaluate the FER-2013 CNN.", usage="%(prog)s \"path/to/folder\" [--validation ratio] [--batch-size] [--epochs]")
-    parser.add_argument("data_dir", help="Dataset directory containing train/ and test/")
-    parser.add_argument("--validation-ratio", type=float, default=0.20)
-    parser.add_argument("--batch-size", type=int, default=64)
-    parser.add_argument("--epochs", type=int, default=15)
-    args = parser.parse_args()
-
-    train, validation, test = load_datasets(
-        args.data_dir, validation_ratio=args.validation_ratio, batch_size=args.batch_size
-    )
-    cnn = compile_model(build_model())
-    train_model(cnn, train, validation, epochs=args.epochs)
-    print(test_model(cnn, test).round(4).to_string())
