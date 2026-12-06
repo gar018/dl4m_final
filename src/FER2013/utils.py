@@ -63,6 +63,20 @@ def _make_dataset(paths, labels, batch_size, shuffle=False, seed=42):
     dataset = dataset.map(load_image, num_parallel_calls=tf.data.AUTOTUNE)
     return dataset.batch(batch_size).prefetch(tf.data.AUTOTUNE)
 
+def load_image_splits(data_dir, validation_ratio=0.20, seed=42):
+    """Return (paths, labels) pairs for train, validation, and test."""
+    if not 0 < validation_ratio < 1:
+        raise ValueError("validation_ratio must be between 0 and 1 (exclusive).")
+
+    root = Path(data_dir)
+    paths, labels = _index_images(root / "train")
+    test_paths, test_labels = _index_images(root / "test")
+    train_paths, val_paths, train_labels, val_labels = train_test_split(
+        paths, labels, test_size=validation_ratio, stratify=labels, random_state=seed
+    )
+
+    return (train_paths, train_labels), (val_paths, val_labels), (test_paths, test_labels)
+
 
 def load_datasets(data_dir, validation_ratio=0.20, batch_size=64, seed=42):
     """Return (train, validation, test) batched datasets.
@@ -149,5 +163,16 @@ def test_model(model, test_data):
         index=pd.Index(CLASS_NAMES, name="emotion"),
     )
 
-
+def per_class_metrics(true_labels, predicted_labels):
+    """Return precision, recall, and support in FER-2013 class order."""
+    precision, recall, _, support = precision_recall_fscore_support(
+        true_labels,
+        predicted_labels,
+        labels=range(len(CLASS_NAMES)),
+        zero_division=0,
+    )
+    return pd.DataFrame(
+        {"precision": precision, "recall": recall, "support": support},
+        index=pd.Index(CLASS_NAMES, name="emotion"),
+    )
 
