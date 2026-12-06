@@ -152,16 +152,7 @@ def test_model(model, test_data):
         predicted_labels.extend(np.argmax(scores, axis=1))
         true_labels.extend(np.asarray(labels))
 
-    precision, recall, _, support = precision_recall_fscore_support(
-        true_labels,
-        predicted_labels,
-        labels=range(len(CLASS_NAMES)),
-        zero_division=0,
-    )
-    return pd.DataFrame(
-        {"precision": precision, "recall": recall, "support": support},
-        index=pd.Index(CLASS_NAMES, name="emotion"),
-    )
+    return per_class_metrics(true_labels, predicted_labels)
 
 def per_class_metrics(true_labels, predicted_labels):
     """Return precision, recall, and support in FER-2013 class order."""
