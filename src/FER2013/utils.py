@@ -1,11 +1,4 @@
-"""Baseline FER-2013 CNN utilities & Transfer-learned utilies.
 
-Install dependencies with: pip install tensorflow scikit-learn pandas
-
-Expects a dataset root with train/ and test/ directories, each containing
-one subdirectory per emotion. Run this file with the dataset root as its
-argument for a complete baseline run.
-"""
 
 from pathlib import Path
 

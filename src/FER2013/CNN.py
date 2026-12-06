@@ -1,3 +1,11 @@
+"""Baseline FER-2013 CNN utilities & Transfer-learned utilies.
+
+Install dependencies with: python -m pip install tensorflow scikit-learn pandas
+
+Expects a dataset root with train/ and test/ directories, each containing
+one subdirectory per emotion. Run this file with the dataset root as its
+argument for a complete baseline run.
+"""
 
 #when running CNN.py as main, it will compile, train, and test the CNN model that we are using as our control.
 import argparse
