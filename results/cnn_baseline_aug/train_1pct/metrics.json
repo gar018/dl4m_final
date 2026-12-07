@@ -1,0 +1,54 @@
+{
+  "accuracy": 0.2670660351072722,
+  "macro_f1": 0.1333054022599575,
+  "per_emotion": {
+    "angry": {
+      "precision": 0.18627450980392157,
+      "recall": 0.019832985386221295,
+      "f1": 0.035849056603773584,
+      "support": 958
+    },
+    "disgust": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "support": 111
+    },
+    "fear": {
+      "precision": 0.19708029197080293,
+      "recall": 0.0791015625,
+      "f1": 0.11289198606271778,
+      "support": 1024
+    },
+    "happy": {
+      "precision": 0.2813473520249221,
+      "recall": 0.814543404735062,
+      "f1": 0.4182344428364689,
+      "support": 1774
+    },
+    "neutral": {
+      "precision": 0.235,
+      "recall": 0.11435523114355231,
+      "f1": 0.15384615384615385,
+      "support": 1233
+    },
+    "sad": {
+      "precision": 0.24865446716899892,
+      "recall": 0.18524458700882118,
+      "f1": 0.21231617647058823,
+      "support": 1247
+    },
+    "surprise": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0,
+      "support": 831
+    }
+  },
+  "train_images": 219,
+  "epochs_run": 27,
+  "class_weights": false,
+  "augment": true,
+  "patience": 10,
+  "seed": 42
+}
