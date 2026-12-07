@@ -30,5 +30,7 @@ Command structure between all 4 models:
 
 CNN baseline:
 
-```python src/FER2013/data_prep.py data```
-```python src/FER2013/train_cnn_baseline.py data```
+```
+python src/FER2013/data_prep.py data
+python src/FER2013/train_cnn_baseline.py data
+```
