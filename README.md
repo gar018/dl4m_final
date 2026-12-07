@@ -34,3 +34,44 @@ CNN baseline:
 python src/FER2013/data_prep.py data
 python src/FER2013/train_cnn_baseline.py data
 ```
+
+## To Use Shared Splits
+
+All models should use the same splits in `data/splits/` so results can be compared.
+
+1. Run splits file once:
+
+    ```
+    python src/FER2013/data_prep.py data
+    ```
+
+2. In your model script, delete the `load_image_splits(...)` line and paste this in its place:
+
+    ```python
+    import pandas as pd
+
+    def load_split(name):
+        df = pd.read_csv(f"data/splits/{name}.csv")
+        return ["data/" + p for p in df["path"]], df["label"].to_numpy()
+
+    val_paths, val_labels = load_split("val")
+    test_paths, test_labels = load_split("test")
+    ```
+
+3. Put your training and testing code inside this loop, so it runs once per data size:
+
+    ```python
+    rows = []
+    for pct in (1, 5, 10, 25, 50, 100):
+        train_paths, train_labels = load_split(f"train_{pct}pct")
+        # ... your existing train + test code here ...
+        rows.append({"percent": pct, "accuracy": acc, "macro_f1": f1})
+    ```
+
+4. After the loop, save the results (replace `clip` with your model name):
+
+    ```python
+    import os
+    os.makedirs("results/clip", exist_ok=True)
+    pd.DataFrame(rows).to_csv("results/clip/summary.csv", index=False)
+    ```
