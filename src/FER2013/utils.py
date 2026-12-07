@@ -97,12 +97,32 @@ def load_datasets(data_dir, validation_ratio=0.20, batch_size=64, seed=42):
     )
 
 
-def build_model_CNN():
-    """Build an uncompiled CNN with seven softmax outputs in CLASS_NAMES order."""
+def augmentation_layers():
+    """Random, face-safe changes applied to training images only.
+
+    Keras turns these layers off automatically for validation, testing and
+    prediction, so evaluation always sees the original images.
+    """
+    layers = keras.layers
+    return [
+        layers.RandomFlip("horizontal"),            # mirror image; no upside-down flips
+        layers.RandomRotation(0.03),                # up to about +/-11 degrees
+        layers.RandomZoom(0.1),                     # zoom in or out up to 10%
+        layers.RandomTranslation(0.1, 0.1),         # shift up to 10% (about 5 px)
+        layers.RandomContrast(0.2),                 # lighting differences
+    ]
+
+
+def build_model_CNN(augment=False):
+    """Build an uncompiled CNN with seven softmax outputs in CLASS_NAMES order.
+
+    augment=True adds random training-time augmentation before the conv layers.
+    """
     layers = keras.layers
     return keras.Sequential(
         [
             keras.Input(shape=(*IMAGE_SIZE, 1)),
+            *(augmentation_layers() if augment else []),
             layers.Rescaling(1.0 / 255),
             layers.Conv2D(32, 3, padding="same", activation="relu"),
             layers.MaxPooling2D(),

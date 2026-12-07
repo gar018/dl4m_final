@@ -73,6 +73,8 @@ def main():
     parser.add_argument("--batch-size", type=int, default=64)
     parser.add_argument("--class-weights", action="store_true",
                         help="Weight the loss by inverse class frequency (helps rare emotions like disgust)")
+    parser.add_argument("--augment", action="store_true",
+                        help="Randomly flip/rotate/zoom/shift/contrast training images (see utils.augmentation_layers)")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--out-dir", default="results/cnn_baseline")
     parser.add_argument("--model-dir", default="models/cnn_baseline")
@@ -101,7 +103,7 @@ def main():
                                            y=train_rows["label"])
             class_weight = dict(enumerate(weights))
 
-        model = utils.compile_model(utils.build_model_CNN())
+        model = utils.compile_model(utils.build_model_CNN(augment=args.augment))
         history = model.fit(
             train_data, validation_data=val_data, epochs=args.epochs,
             class_weight=class_weight, verbose=2,
@@ -110,7 +112,8 @@ def main():
 
         metrics, predictions = evaluate(test_rows, predict(model, test_data))
         metrics.update(train_images=len(train_rows), epochs_run=len(history.history["loss"]),
-                       class_weights=args.class_weights)
+                       class_weights=args.class_weights, augment=args.augment,
+                       patience=args.patience, seed=args.seed)
 
         run_dir = out_dir / name
         run_dir.mkdir(parents=True, exist_ok=True)
