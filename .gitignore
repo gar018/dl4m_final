@@ -221,3 +221,9 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Project data and generated files (large; regenerate with the scripts in src/FER2013)
+data/train/
+data/test/
+data/embeddings/
+models/
