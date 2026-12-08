@@ -9,7 +9,15 @@ argument for a complete baseline run.
 
 #when running CNN.py as main, it will compile, train, and test the CNN model that we are using as our control.
 import argparse
-from utils import load_datasets, compile_model, build_model_CNN, train_model, test_model
+from utils import CLASS_NAMES, load_datasets, compile_model, build_model_CNN, train_model, test_model, per_class_metrics
+from sklearn.metrics import accuracy_score, f1_score
+#RESULTS_FILEPATH = "results/CNN.txt"
+
+def macro_f1(labels, predictions):
+    return f1_score(
+        labels, predictions, labels=range(len(CLASS_NAMES)),
+        average="macro", zero_division=0,
+    )
 
 def main():
 
@@ -26,7 +34,14 @@ def main():
     )
     cnn = compile_model(build_model_CNN())
     train_model(cnn, train, validation, epochs=args.epochs)
-    print(test_model(cnn, test).round(4).to_string())
+    test_labels, predictions = test_model(cnn, test)
+
+    print(per_class_metrics(test_labels, predictions).round(4).to_string())
+    
+    print(f"Test accuracy = {accuracy_score(test_labels, predictions):.4f}")
+    print(f"Test macro F1 = {macro_f1(test_labels, predictions):.4f}")
+    #with open(RESULTS_FILEPATH, "w") as results:
+    #    results.write(test_model(cnn,test).round(4).to_string())
 
 
 if __name__ == "__main__":
