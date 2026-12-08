@@ -1,21 +1,3 @@
-"""Run a trained FER-2013 CNN on a streamer's facecam and plot the fear score over time.
-
-Steps for every frame of the video:
-  1. crop the facecam box (--cam x,y,w,h in full-video pixels)
-  2. find the face inside it (OpenCV face detector; reuse the last box if it misses)
-  3. turn the face into 48x48 grayscale, like FER-2013
-  4. run the CNN -> 7 emotion probabilities
-
-Outputs (in --out):
-  frames.csv      one row per frame: time, whether a face was found, 7 probabilities
-  fear_timeline.png   fear score over time, smoothed over ~1 second, with scare markers
-  startle_timeline.png   fear + surprise over time, stacked, with the same scare markers
-  crops/          a few sample 48x48 faces, to check what the model actually sees
-
-Example:
-  python src/FER2013/fear_streamer.py "path/to/clip.mp4" --cam 0,136,404,296 --scares 12.5,27
-"""
-
 import argparse
 import os
 
@@ -45,6 +27,7 @@ def parse_args():
 
 
 def find_face(gray_cam, detector, last_box):
+    # biggest detected face -> (box, True); no detection -> (last box, False)
     faces = detector.detectMultiScale(gray_cam, scaleFactor=1.1, minNeighbors=5, minSize=(40, 40))
     if len(faces) == 0:
         return last_box, False
@@ -64,6 +47,8 @@ def main():
     fps = video.get(cv2.CAP_PROP_FPS)
     total = int(video.get(cv2.CAP_PROP_FRAME_COUNT))
 
+    # for every Nth frame: crop facecam -> gray -> find face -> resize to 48x48
+    # why: the cnn only knows tight 48x48 gray faces (fer-2013), so the video has to match
     rows, faces, last_box, index = [], [], None, 0
     while True:
         ok, frame = video.read()
@@ -86,6 +71,7 @@ def main():
     if not rows:
         raise SystemExit("No face found anywhere. Check the --cam box.")
 
+    # all faces -> cnn -> 7 emotion probs per frame
     batch = np.stack(faces).astype("float32")[..., None]  # model rescales /255 itself
     probs = model.predict(batch, batch_size=256, verbose=0)
     df = pd.DataFrame(rows)
@@ -94,13 +80,16 @@ def main():
     df["pred_emotion"] = [EMOTIONS[i] for i in probs.argmax(1)]
     df.to_csv(os.path.join(args.out, "frames.csv"), index=False)
 
+    # save 8 evenly spaced crops to check what the model actually sees
     for k in np.linspace(0, len(faces) - 1, 8).astype(int):
         cv2.imwrite(os.path.join(args.out, "crops", f"t{df.time[k]:05.1f}s_{df.pred_emotion[k]}.png"),
                     faces[k])
 
+    # rolling mean over --smooth seconds: per-frame scores are jumpy, the average shows the trend
     window = max(1, int(round(args.smooth * fps / args.step)))
     smooth = df["prob_fear"].rolling(window, center=True, min_periods=1).mean()
 
+    # plot 1: fear per frame (gray) + smoothed fear (purple) + scare times (red dashed)
     fig, ax = plt.subplots(figsize=(11, 4))
     ax.plot(df.time, df.prob_fear, color="#9aa", lw=0.8, label="fear score (each frame)")
     ax.plot(df.time, smooth, color="#5b2a86", lw=2.2, label=f"fear score ({args.smooth:g}s average)")
@@ -113,8 +102,8 @@ def main():
     fig.savefig(os.path.join(args.out, "fear_timeline.png"), dpi=150)
     plt.close(fig)
 
-    # startle = fear + surprise. A scared face is often read as surprise, so the sum
-    # reacts to scares more clearly than fear alone.
+    # startle = fear + surprise: a scared face is often read as surprise, so the sum
+    # reacts to scares more clearly than fear alone
     smooth_surprise = df["prob_surprise"].rolling(window, center=True, min_periods=1).mean()
     startle = smooth + smooth_surprise
 
