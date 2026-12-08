@@ -151,7 +151,7 @@ def save_figures(data_dir, splits, flagged, out_dir):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description="Clean FER-2013 and write the shared splits.")
     parser.add_argument("data_dir", help="Dataset directory containing train/ and test/")
     parser.add_argument("--validation-ratio", type=float, default=0.20)
     parser.add_argument("--seed", type=int, default=42)

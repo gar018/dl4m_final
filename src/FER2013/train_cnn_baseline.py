@@ -51,7 +51,7 @@ def evaluate(rows, probs):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    parser = argparse.ArgumentParser(description="Train the small CNN on each data size and test it.")
     parser.add_argument("data_dir", help="Dataset directory (contains splits/ from data_prep.py)")
     parser.add_argument("--fractions", type=int, nargs="+", default=[1, 5, 10, 25, 50, 100],
                         help="Data sizes in percent (must exist as splits/train_<N>pct.csv)")
