@@ -14,8 +14,6 @@ writes one shared validation set, one shared test set, and training subsets
 at 1%, 5%, 10%, 25%, 50% and 100%, so every model is compared on the same
 data. Split files and the cleaning report are in `data/splits/`.
 
----
-
 ## Setup
 
 1. After cloning the repository onto your machine, you must download the [FER2013 dataset](https://www.kaggle.com/datasets/msambare/fer2013?resource=download)
