@@ -1,21 +1,3 @@
-"""Train the from-scratch CNN baseline at every data size (1% ... 100%).
-
-Usage (from the repo root, after data_prep.py):
-    python src/FER2013/train_cnn_baseline.py data
-    python src/FER2013/train_cnn_baseline.py data --fractions 1 10 --epochs 3   # quick test
-
-For each data size it writes results/cnn_baseline/train_<N>pct/:
-    predictions.csv   one row per test image: path, label, emotion, pred, pred_emotion,
-                      and the softmax probability of every emotion (prob_angry, ...)
-    history.csv       loss / accuracy per epoch (train and validation)
-    metrics.json      accuracy, macro F1, and precision / recall / F1 per emotion
-and results/cnn_baseline/summary.csv with one row per data size.
-
-predictions.csv is everything needed for confusion matrices and failure-case examples,
-so metrics can be computed without re-running the model.
-Trained models are saved to models/cnn_baseline/ (not meant for git: they are large).
-"""
-
 import argparse
 import json
 from pathlib import Path
@@ -29,24 +11,29 @@ from sklearn.utils.class_weight import compute_class_weight
 import utils
 from data_prep import CLASS_NAMES
 
+# label ints come from the class order -> both files must agree
 assert tuple(CLASS_NAMES) == tuple(utils.CLASS_NAMES), "class order must match utils.py"
 
 
 def dataset_from_csv(data_dir, csv_path, batch_size, shuffle=False, seed=42):
+    # split csv -> (rows, batched image dataset in the same order)
     rows = pd.read_csv(csv_path)
     paths = [str(Path(data_dir) / p) for p in rows["path"]]
     return rows, utils._make_dataset(paths, rows["label"].tolist(), batch_size, shuffle=shuffle, seed=seed)
 
 
 def predict(model, dataset):
+    # dataset -> softmax probs, shape (n_images, 7)
     return np.concatenate([model(images, training=False).numpy() for images, _ in dataset])
 
 
 def evaluate(rows, probs):
+    # true labels + probs -> (metrics dict, per-image predictions table)
     y_true = rows["label"].to_numpy()
     y_pred = probs.argmax(axis=1)
     precision, recall, f1, support = precision_recall_fscore_support(
         y_true, y_pred, labels=range(len(CLASS_NAMES)), zero_division=0)
+    # macro f1 = mean of per-emotion f1 -> rare emotions count as much as common ones
     metrics = {
         "accuracy": accuracy_score(y_true, y_pred),
         "macro_f1": f1_score(y_true, y_pred, average="macro", zero_division=0),
@@ -85,9 +72,11 @@ def main():
     out_dir, model_dir = Path(args.out_dir), Path(args.model_dir)
     model_dir.mkdir(parents=True, exist_ok=True)
 
+    # val and test are fixed -> only the training size changes between runs
     _, val_data = dataset_from_csv(data_dir, split_dir / "val.csv", args.batch_size)
     test_rows, test_data = dataset_from_csv(data_dir, split_dir / "test.csv", args.batch_size)
 
+    # for each data size: new model -> train -> test -> save
     summary = []
     for pct in args.fractions:
         name = f"train_{pct}pct"
@@ -97,12 +86,20 @@ def main():
             data_dir, split_dir / f"{name}.csv", args.batch_size, shuffle=True, seed=args.seed)
         print(f"{len(train_rows)} training images")
 
+        # class-weighted variant: weight = n_total / (n_classes * n_in_class)
+        # -> mistakes on rare emotions (disgust) cost more in the loss
         class_weight = None
         if args.class_weights:
             weights = compute_class_weight("balanced", classes=np.arange(len(CLASS_NAMES)),
                                            y=train_rows["label"])
             class_weight = dict(enumerate(weights))
 
+        # cnn layers (utils.build_model_CNN):
+        # [augment: random flip / rotate / zoom / shift / contrast, training only]
+        # -> rescale to 0..1
+        # -> 3 x (conv 3x3 + maxpool), 32 -> 64 -> 128 filters: edges -> face parts -> expressions
+        # -> flatten -> dense 128 -> dropout 0.3 (less overfitting) -> softmax over 7 emotions
+        # early stopping: val_loss not better for `patience` epochs -> stop, restore best weights
         model = utils.compile_model(utils.build_model_CNN(augment=args.augment))
         history = model.fit(
             train_data, validation_data=val_data, epochs=args.epochs,
@@ -130,7 +127,7 @@ def main():
         print(f"test accuracy {metrics['accuracy']:.3f}, macro F1 {metrics['macro_f1']:.3f}, "
               f"fear F1 {metrics['per_emotion']['fear']['f1']:.3f}")
 
-        # Rewrite after every run so partial results survive an interrupted job.
+        # rewrite after every run so partial results survive an interrupted job
         pd.DataFrame(summary).to_csv(out_dir / "summary.csv", index=False)
 
     print("\n" + pd.DataFrame(summary).round(3).to_string(index=False))

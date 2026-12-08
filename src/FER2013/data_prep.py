@@ -1,29 +1,3 @@
-"""Prepare FER-2013: index, clean, split into data sizes, and describe the dataset.
-
-Usage (from the repo root):
-    python src/FER2013/data_prep.py data
-
-Reads data/train/<emotion>/*.jpg and data/test/<emotion>/*.jpg and writes:
-
-    data/splits/
-        train.csv              cleaned training pool (= the 100% subset)
-        val.csv                fixed validation set (20% of the cleaned train/, stratified)
-        test.csv               the official FER-2013 test set, untouched
-        train_1pct.csv ...     nested, stratified subsets of train.csv
-        train_100pct.csv         (1% is inside 5%, 5% inside 10%, and so on)
-        cleaning_report.csv    every image that was flagged, and why
-        dataset_stats.csv      emotion counts for every split above
-    results/dataset/
-        class_distribution.png
-        mean_faces.png         average face per emotion
-        flagged_examples.png   examples of removed images
-
-Every CSV has the columns: path (relative to the data dir), label (int), emotion.
-Everyone on the team should train and evaluate from these CSVs so the splits match.
-
-Only needs numpy, pandas, pillow, scikit-learn and matplotlib (no TensorFlow).
-"""
-
 import argparse
 import hashlib
 import math
@@ -34,7 +8,7 @@ import pandas as pd
 from PIL import Image
 from sklearn.model_selection import train_test_split
 
-# Must stay in the same order as utils.CLASS_NAMES (the label integers depend on it).
+# MUST stay in the same order as utils.CLASS_NAMES (the label integers depend on it)
 CLASS_NAMES = ("angry", "disgust", "fear", "happy", "neutral", "sad", "surprise")
 IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".gif"}
 FRACTIONS = (0.01, 0.05, 0.10, 0.25, 0.50, 1.00)
@@ -42,11 +16,12 @@ BLANK_STD_THRESHOLD = 2.0  # pixel std below this = (nearly) one flat colour, no
 
 
 def frac_name(fraction):
+    # 0.05 -> "train_5pct"
     return f"train_{round(fraction * 100)}pct"
 
 
 def index_split(data_dir, split):
-    """List every image in data_dir/split/<emotion>/ with its label and pixel stats."""
+    """list every image in data_dir/split/<emotion>/ with its label and pixel stats"""
     rows = []
     for label, emotion in enumerate(CLASS_NAMES):
         class_dir = data_dir / split / emotion
@@ -56,6 +31,8 @@ def index_split(data_dir, split):
             if not path.is_file() or path.suffix.lower() not in IMAGE_EXTENSIONS:
                 continue
             pixels = np.asarray(Image.open(path).convert("L"), dtype=np.uint8)
+            # pixel_hash: same pixels -> same hash (finds duplicates)
+            # std: low std -> flat image, no face (finds blanks)
             rows.append({
                 "path": path.relative_to(data_dir).as_posix(),
                 "label": label,
@@ -72,17 +49,18 @@ def index_split(data_dir, split):
 
 
 def flag_problems(train, test):
-    """Return a Series of reasons (or None) for each train row; test is only reported."""
+    """return a series of reasons (or None) for each train row; test is only reported"""
     reason = pd.Series([None] * len(train), index=train.index, dtype=object)
 
-    # 1. Blank / flat images (no face to learn from).
+    # 1. blank/flat images (no face to learn from)
     reason[train["std"] < BLANK_STD_THRESHOLD] = "blank"
 
-    # 2. The same picture in train and test leaks test answers into training.
+    # 2. same picture in train and test -> leaks test answers into training
     reason[reason.isna() & train["pixel_hash"].isin(set(test["pixel_hash"]))] = "also_in_test"
 
-    # 3. Exact duplicates inside train. If the copies disagree on the emotion,
-    #    the label is unreliable, so drop all of them; otherwise keep the first copy.
+    # 3. exact duplicates inside train
+    # copies disagree on the emotion -> label is unreliable -> drop all of them
+    # copies agree -> keep the first copy
     remaining = train[reason.isna()]
     labels_per_hash = remaining.groupby("pixel_hash")["label"].nunique()
     conflicting = set(labels_per_hash[labels_per_hash > 1].index)
@@ -94,17 +72,19 @@ def flag_problems(train, test):
 
 
 def nested_subsets(train, fractions, seed):
-    """Stratified subsets where every smaller subset is contained in the larger ones.
+    """stratified subsets where every smaller subset is contained in the larger ones
 
-    Each emotion is shuffled once; a subset of fraction f takes the first
+    each emotion is shuffled once; a subset of fraction f takes the first
     ceil(f * n) images of every emotion (at least 1), so class proportions match
-    the full training set and the learning curve only ever adds data.
+    the full training set and the learning curve only ever adds data
     """
+    # shuffle each emotion once, reuse that order for every fraction
     rng = np.random.default_rng(seed)
     order = {}
     for label, group in train.groupby("label"):
         order[label] = group.index.to_numpy()[rng.permutation(len(group))]
 
+    # subset(f) = first f% of each emotion's order -> small subsets sit inside big ones
     subsets = {}
     for fraction in fractions:
         keep = []
@@ -115,13 +95,14 @@ def nested_subsets(train, fractions, seed):
 
 
 def save_figures(data_dir, splits, flagged, out_dir):
+    # three figures: class distribution, mean face per emotion, examples of removed images
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # Class distribution (train vs test, as percentages so they are comparable).
+    # class distribution (train vs test, as percentages so they are comparable)
     counts = pd.DataFrame({
         name: df["emotion"].value_counts().reindex(CLASS_NAMES, fill_value=0)
         for name, df in splits.items() if name in ("train", "val", "test")
@@ -134,7 +115,7 @@ def save_figures(data_dir, splits, flagged, out_dir):
     fig.savefig(out_dir / "class_distribution.png", dpi=150)
     plt.close(fig)
 
-    # Mean face per emotion (train): shows alignment and typical expression.
+    # mean face per emotion (train): shows alignment and typical expression
     train = splits["train"]
     fig, axes = plt.subplots(1, len(CLASS_NAMES), figsize=(2 * len(CLASS_NAMES), 2.4))
     for ax, emotion in zip(axes, CLASS_NAMES):
@@ -151,7 +132,7 @@ def save_figures(data_dir, splits, flagged, out_dir):
     fig.savefig(out_dir / "mean_faces.png", dpi=150)
     plt.close(fig)
 
-    # Examples of what the cleaning removed.
+    # examples of what the cleaning removed
     examples = flagged.groupby("reason").head(6)
     if len(examples):
         cols = 6
@@ -189,10 +170,11 @@ def main():
     sizes = set(zip(raw_train["height"], raw_train["width"])) | set(zip(test["height"], test["width"]))
     print(f"  image sizes found: {sorted(sizes)}")
 
-    # --- Cleaning (train only; test stays the official benchmark) ---
+    # cleaning (train only; test stays the official benchmark)
     raw_train["reason"] = flag_problems(raw_train, test)
     train_flagged = raw_train[raw_train["reason"].notna()].assign(split="train")
 
+    # test: flag blank / duplicate for the report only, never remove (stays the official benchmark)
     test_reason = pd.Series([None] * len(test), index=test.index, dtype=object)
     test_reason[test["std"] < BLANK_STD_THRESHOLD] = "blank"
     test_reason[test_reason.isna() & test.duplicated("pixel_hash", keep=False)] = "duplicate"
@@ -211,7 +193,8 @@ def main():
         print(f"  test/: {len(test_flagged)} flagged images reported but kept "
               f"({test_flagged['reason'].value_counts().to_dict()})")
 
-    # --- Fixed validation split, then nested data-size subsets of the rest ---
+    # fixed validation split, then nested data-size subsets of the rest
+    # stratified -> val has the same emotion mix as train
     train_idx, val_idx = train_test_split(
         clean.index, test_size=args.validation_ratio,
         stratify=clean["label"], random_state=args.seed)
@@ -219,13 +202,14 @@ def main():
     val = clean.loc[val_idx].sort_index()
     subsets = nested_subsets(train, FRACTIONS, args.seed)
 
+    # one csv per split, shared by the team -> everyone trains and tests on the same images
     columns = ["path", "label", "emotion"]
     splits = {"train": train, "val": val, "test": test}
     splits.update({frac_name(f): df for f, df in subsets.items()})
     for name, df in splits.items():
         df[columns].to_csv(split_dir / f"{name}.csv", index=False)
 
-    # --- Dataset statistics ---
+    # dataset statistics
     stats = pd.DataFrame({"train/ (raw)": raw_train["emotion"].value_counts()})
     for name, df in splits.items():
         stats[name] = df["emotion"].value_counts()

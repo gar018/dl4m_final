@@ -2,7 +2,19 @@
 
 ## About
 
-In this project, we compare pretrained models (CLIP, DINOv3, ResNet-50) with a CNN trained from scratch on the FER-2013 face dataset to find out: [can a game tell you're afraid?](https://docs.google.com/presentation/d/1br6j6l22fHoEp8oB3jM56bRikCb0ordYHdqhgiYxSlg/edit?usp=sharing)
+Horror games could react to a player's fear if a model could read it from
+their face. We ask where and when emotion-recognition models fail,
+especially on fear, and then try one on real gameplay footage. In this project, we compare pretrained models (CLIP, DINOv3, ResNet-50) with a CNN trained from scratch on the FER-2013 face dataset to find out: [can a game tell you're afraid?](https://docs.google.com/presentation/d/1br6j6l22fHoEp8oB3jM56bRikCb0ordYHdqhgiYxSlg/edit?usp=sharing)
+
+## Data
+
+FER-2013: 48x48 grayscale face images in 7 emotion classes (angry, disgust,
+fear, happy, sad, surprise, neutral). `data_prep.py` cleans the images and
+writes one shared validation set, one shared test set, and training subsets
+at 1%, 5%, 10%, 25%, 50% and 100%, so every model is compared on the same
+data. Split files and the cleaning report are in `data/splits/`.
+
+---
 
 ## Setup
 
@@ -75,3 +87,9 @@ All models should use the same splits in `data/splits/` so results can be compar
     os.makedirs("results/clip", exist_ok=True)
     pd.DataFrame(rows).to_csv("results/clip/summary.csv", index=False)
     ```
+## Results
+
+- **Best CNN:** with augmentation and 100% of the data, 0.58 accuracy and 0.36
+  fear F1 (plain CNN: 0.53 and 0.29).
+- **Fear is mostly missed:** only 334 of 1,024 fear faces are caught, and
+  the rest are between sad, angry, neutral and surprise.
